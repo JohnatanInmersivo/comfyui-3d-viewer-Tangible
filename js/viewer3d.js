@@ -297,7 +297,7 @@ class Viewer3D {
         // Setup scene
         this._setupGrid();
         this._setupAxes();
-        this._setupLighting('studio');
+        this._applyProductStudioPreset();
         this._setupGroundPlane();
 
         // Add canvas
@@ -341,6 +341,7 @@ class Viewer3D {
     }
 
     _setupLighting(preset) {
+        this.currentLightRig = preset;
         // Remove old lights
         this.lights.forEach(l => { this.scene.remove(l); if (l.dispose) l.dispose(); });
         this.lights = [];
@@ -400,7 +401,49 @@ class Viewer3D {
                 const fRim = new THREE.DirectionalLight(0x333344, 0.3);
                 fRim.position.set(0, 1, 4); addLight(fRim);
                 break;
+            case 'product_studio': {
+                // Key light: warm, upper-right-front — iluminación principal del sujeto
+                const psKey = new THREE.DirectionalLight(0xfff8f0, 2.0);
+                psKey.position.set(5, 8, 4);
+                psKey.castShadow = true;
+                psKey.shadow.mapSize.set(2048, 2048);
+                psKey.shadow.camera.near = 0.1;
+                psKey.shadow.camera.far = 40;
+                psKey.shadow.camera.left = -6;
+                psKey.shadow.camera.right = 6;
+                psKey.shadow.camera.top = 6;
+                psKey.shadow.camera.bottom = -6;
+                psKey.shadow.bias = -0.0005;
+                addLight(psKey);
+
+                // Fill light: cool, left-front — rellena sombras sin crear las propias
+                const psFill = new THREE.DirectionalLight(0xe8f0ff, 0.7);
+                psFill.position.set(-5, 3, 4);
+                addLight(psFill);
+
+                // Rim light: behind + above — separa el sujeto del fondo
+                const psRim = new THREE.DirectionalLight(0xf0f4ff, 1.0);
+                psRim.position.set(0, 5, -6);
+                addLight(psRim);
+
+                // Ambient mínimo para que ninguna sombra quede completamente negra
+                addLight(new THREE.AmbientLight(0xfff0e8, 0.08));
+                break;
+            }
         }
+    }
+
+    /**
+     * Aplica el Preset Studio de producto automáticamente al iniciar el viewer.
+     * Establece: iluminación 3-point calibrada, fondo gris neutro #e8e8e8,
+     * y exposición 1.2 para un look comercial limpio.
+     * No recibe parámetros. Modifica scene.background, renderer.toneMappingExposure,
+     * y la rig de luces.
+     */
+    _applyProductStudioPreset() {
+        this.scene.background = new THREE.Color('#e8e8e8');
+        this.renderer.toneMappingExposure = 1.2;
+        this._setupLighting('product_studio');
     }
 
     async loadModel(url, format, settings = {}) {
@@ -505,8 +548,9 @@ class Viewer3D {
             this.transformControls.enabled = false;
         }
 
-        // Fit camera
+        // Fit camera and apply 3/4 angle default
         this._zoomToFit();
+        this.setCameraPreset('three_quarter');
 
         // Setup animations
         if (loaded.animations && loaded.animations.length > 0) {
@@ -811,6 +855,7 @@ function createViewerWidget(node) {
             </select>
 
             <select data-action="light" title="Lighting Rig">
+                <option value="product_studio" selected>📦 Product Studio</option>
                 <option value="studio">Studio Light</option>
                 <option value="outdoor">Outdoor</option>
                 <option value="dramatic">Dramatic</option>
@@ -1001,7 +1046,12 @@ function createViewerWidget(node) {
         e.target.value = '';
     };
     container.querySelector('[data-action="light"]').onchange = (e) => {
-        if (node._v3dViewer) node._v3dViewer._setupLighting(e.target.value);
+        if (!node._v3dViewer) return;
+        if (e.target.value === 'product_studio') {
+            node._v3dViewer._applyProductStudioPreset();
+        } else {
+            node._v3dViewer._setupLighting(e.target.value);
+        }
     };
     container.querySelector('[data-action="grid"]').onclick = () => {
         if (node._v3dViewer) { node._v3dViewer.showGrid = !node._v3dViewer.showGrid; node._v3dViewer._setupGrid(); }
