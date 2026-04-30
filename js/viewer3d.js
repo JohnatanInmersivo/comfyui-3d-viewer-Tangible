@@ -126,6 +126,98 @@ const VIEWER_CSS = `
     background: rgba(13,17,23,0.95); color: #f85149; font-size: 11px;
     padding: 20px; text-align: center; flex-direction: column; gap: 8px;
 }
+/* ── Side Panel ────────────────────────────────────────────── */
+.v3d-panel {
+    position: absolute; top: 44px; right: 10px; bottom: 36px; width: 240px; z-index: 15;
+    background: rgba(13,17,23,0.92); backdrop-filter: blur(12px);
+    border: 1px solid rgba(88,166,255,0.15); border-radius: 8px;
+    display: flex; flex-direction: column; overflow: hidden;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5); pointer-events: auto;
+}
+.v3d-panel-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 10px; border-bottom: 1px solid rgba(48,54,61,0.5);
+    font-size: 11px; font-weight: 600; color: #e6edf3; user-select: none;
+}
+.v3d-panel-header button {
+    background: none; border: none; color: #8b949e; cursor: pointer;
+    font-size: 14px; padding: 0; line-height: 1;
+}
+.v3d-panel-header button:hover { color: #f85149; }
+.v3d-panel-body {
+    flex: 1; overflow-y: auto; padding: 4px 0;
+    scrollbar-width: thin; scrollbar-color: #30363d transparent;
+}
+.v3d-panel-body::-webkit-scrollbar { width: 4px; }
+.v3d-panel-body::-webkit-scrollbar-thumb { background: #30363d; border-radius: 2px; }
+.v3d-section-header {
+    padding: 6px 10px; cursor: pointer; user-select: none;
+    font-size: 10px; font-weight: 700; color: #8b949e; text-transform: uppercase;
+    letter-spacing: 0.5px; border-bottom: 1px solid rgba(48,54,61,0.3);
+    transition: color 0.2s;
+}
+.v3d-section-header:hover { color: #58a6ff; }
+.v3d-section-header.open { color: #e6edf3; }
+.v3d-section-body { display: none; padding: 6px 10px 10px; }
+.v3d-section-body.open { display: block; }
+.v3d-ctrl {
+    display: flex; align-items: center; gap: 6px; margin-bottom: 6px;
+    font-size: 10px; color: #c9d1d9;
+}
+.v3d-ctrl label { min-width: 62px; user-select: none; flex-shrink: 0; }
+.v3d-ctrl input[type="range"] {
+    flex: 1; -webkit-appearance: none; background: rgba(0,0,0,0.4); height: 3px;
+    border-radius: 2px; border: 1px solid rgba(255,255,255,0.08); outline: none;
+}
+.v3d-ctrl input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; height: 10px; width: 10px; border-radius: 50%;
+    background: #58a6ff; cursor: pointer;
+}
+.v3d-ctrl select {
+    flex: 1; appearance: none; background: #161b22; border: 1px solid rgba(139,148,158,0.2);
+    border-radius: 4px; color: #e6edf3; font-size: 10px; padding: 3px 6px; outline: none;
+}
+.v3d-ctrl input[type="color"] {
+    width: 28px; height: 22px; border: 1px solid rgba(139,148,158,0.3);
+    border-radius: 4px; background: none; cursor: pointer; padding: 0;
+}
+.v3d-ctrl .v3d-val {
+    min-width: 28px; text-align: right; font-family: 'SF Mono',monospace;
+    font-size: 9px; color: #8b949e;
+}
+.v3d-ctrl input[type="checkbox"] {
+    width: 14px; height: 14px; accent-color: #58a6ff; cursor: pointer;
+}
+/* Light list */
+.v3d-light-item {
+    display: flex; align-items: center; gap: 4px; padding: 4px 6px; margin-bottom: 3px;
+    background: rgba(255,255,255,0.03); border-radius: 4px;
+    border: 1px solid rgba(255,255,255,0.04); font-size: 10px; color: #c9d1d9;
+}
+.v3d-light-item.selected { border-color: #58a6ff; background: rgba(88,166,255,0.1); }
+.v3d-light-item .li-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.v3d-light-item input[type="color"] { width: 20px; height: 16px; border: none; padding: 0; background: none; cursor: pointer; }
+.v3d-light-item input[type="range"] { width: 50px; -webkit-appearance: none; height: 3px; background: rgba(255,255,255,0.15); border-radius: 2px; }
+.v3d-light-item input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; height: 8px; width: 8px; border-radius: 50%; background: #58a6ff; }
+.v3d-light-item button { background: none; border: none; color: #8b949e; cursor: pointer; font-size: 12px; padding: 0 2px; }
+.v3d-light-item button:hover { color: #f85149; }
+.v3d-light-add { display: flex; gap: 4px; margin-top: 6px; }
+.v3d-light-add button {
+    flex: 1; background: #21262d; border: 1px solid rgba(139,148,158,0.2); border-radius: 4px;
+    color: #58a6ff; font-size: 10px; padding: 4px; cursor: pointer;
+}
+.v3d-light-add button:hover { background: #58a6ff; color: #0d1117; }
+.v3d-light-add select {
+    flex: 1; appearance: none; background: #161b22; border: 1px solid rgba(139,148,158,0.2);
+    border-radius: 4px; color: #e6edf3; font-size: 10px; padding: 3px 6px;
+}
+.v3d-panel-btn {
+    background: rgba(88,166,255,0.15) !important; border-color: rgba(88,166,255,0.3) !important;
+    color: #58a6ff !important;
+}
+.v3d-panel-btn.active {
+    background: #58a6ff !important; color: #0d1117 !important;
+}
 `;
 
 function injectCSS() {
@@ -146,6 +238,7 @@ let OBJLoader = null;
 let STLLoader = null;
 let FBXLoader = null;
 let TransformControls = null;
+let RGBELoader = null;
 let threeReady = false;
 let threeError = null;
 
@@ -209,6 +302,12 @@ async function loadThreeJS() {
             console.log('[3D Viewer Pro] TransformControls loaded');
         } catch (e) { console.warn('[3D Viewer Pro] TransformControls failed:', e.message); }
 
+        try {
+            const rgbeMod = await import(`${basePath}/lib/RGBELoader.js`);
+            RGBELoader = rgbeMod.RGBELoader;
+            console.log('[3D Viewer Pro] RGBELoader loaded');
+        } catch (e) { console.warn('[3D Viewer Pro] RGBELoader failed:', e.message); }
+
         threeReady = true;
         console.log('[3D Viewer Pro] All libraries loaded successfully');
         return true;
@@ -247,6 +346,14 @@ class Viewer3D {
         this.fpsFrames = 0;
         this.fpsTime = performance.now();
         this.fps = 0;
+
+        // ── Extended state (Preset Studio features) ──
+        this.lightMeta = [];          // [{name, type, light, helper}] — trackable light list
+        this.selectedLightIdx = -1;   // index into lightMeta for gizmo selection
+        this._bgColor = '#e8e8e8';    // CSS background (separated from scene.background)
+        this.hdriEnvMap = null;        // PMREMGenerator result for PBR reflections
+        this.hdriTexture = null;       // raw HDRI texture
+        this.colorGrading = { brightness: 1, contrast: 1, saturation: 1 };
     }
 
     async init() {
@@ -266,9 +373,10 @@ class Viewer3D {
         this.renderer.toneMappingExposure = 1.0;
         this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-        // Scene
+        // Scene — background is handled by CSS on the canvas wrapper so that
+        // tone mapping and color grading do NOT affect the background color.
         this.scene = new THREE.Scene();
-        this.scene.background = new THREE.Color('#1a1a2e');
+        this.scene.background = null;
 
         // Camera
         this.camera = new THREE.PerspectiveCamera(50, this.width / this.height, 0.01, 1000);
@@ -431,6 +539,7 @@ class Viewer3D {
                 break;
             }
         }
+        this._syncLightMeta();
     }
 
     /**
@@ -441,9 +550,276 @@ class Viewer3D {
      * y la rig de luces.
      */
     _applyProductStudioPreset() {
-        this.scene.background = new THREE.Color('#e8e8e8');
+        this._setBgColor('#e8e8e8');
         this.renderer.toneMappingExposure = 1.2;
         this._setupLighting('product_studio');
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  BACKGROUND — CSS-based so color grading doesn't affect it
+    // ═══════════════════════════════════════════════════════════════════
+
+    /**
+     * Set viewport background via CSS. scene.background stays null so the
+     * canvas is transparent and only 3D content gets tone-mapped / graded.
+     * @param {string} color - hex color string e.g. '#e8e8e8'
+     */
+    _setBgColor(color) {
+        this._bgColor = color;
+        const wrap = this.container.querySelector('.v3d-canvas-wrap');
+        if (wrap) wrap.style.background = color;
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  ZOOM (dolly) — moves camera along look-at axis without changing FOV
+    // ═══════════════════════════════════════════════════════════════════
+
+    /** @returns {number} distance from camera to orbit target */
+    getZoom() {
+        return this.camera.position.distanceTo(this.controls.target);
+    }
+
+    /**
+     * Dolly camera to a specific distance from the orbit target.
+     * @param {number} distance - desired distance (positive)
+     */
+    setZoom(distance) {
+        const dir = this.camera.position.clone().sub(this.controls.target).normalize();
+        this.camera.position.copy(this.controls.target).add(dir.multiplyScalar(Math.max(0.1, distance)));
+        this.controls.update();
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  COLOR GRADING — CSS filters on the canvas (don't affect BG div)
+    // ═══════════════════════════════════════════════════════════════════
+
+    /**
+     * Apply brightness / contrast / saturation via CSS filter.
+     * Values are multipliers: 1.0 = no change, 1.5 = 50% more, etc.
+     * @param {{brightness?:number, contrast?:number, saturation?:number}} opts
+     */
+    setColorGrading(opts) {
+        Object.assign(this.colorGrading, opts);
+        const { brightness, contrast, saturation } = this.colorGrading;
+        this.renderer.domElement.style.filter =
+            `brightness(${brightness}) contrast(${contrast}) saturate(${saturation})`;
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  HDRI — load .hdr file into scene.environment for PBR reflections
+    // ═══════════════════════════════════════════════════════════════════
+
+    /**
+     * Load an HDRI file and set it as scene.environment (PBR reflections).
+     * Uses PMREMGenerator to prefilter the environment for roughness levels.
+     * @param {string} url - URL to the .hdr file
+     * @param {boolean} showAsBg - also set as scene.background
+     * @returns {Promise<void>}
+     */
+    async loadHDRI(url, showAsBg = false) {
+        if (!RGBELoader || !THREE) {
+            console.warn('[3D Viewer Pro] RGBELoader not available');
+            return;
+        }
+        return new Promise((resolve, reject) => {
+            const loader = new RGBELoader();
+            loader.load(url, (texture) => {
+                const pmrem = new THREE.PMREMGenerator(this.renderer);
+                pmrem.compileEquirectangularShader();
+                const envMap = pmrem.fromEquirectangular(texture).texture;
+                pmrem.dispose();
+                texture.dispose();
+
+                // Dispose previous
+                if (this.hdriEnvMap) this.hdriEnvMap.dispose();
+
+                this.hdriEnvMap = envMap;
+                this.hdriTexture = texture;
+                this.scene.environment = envMap;
+
+                if (showAsBg) {
+                    this.scene.background = envMap;
+                } else {
+                    this.scene.background = null;
+                }
+
+                console.log('[3D Viewer Pro] HDRI loaded:', url);
+                resolve();
+            }, undefined, (err) => {
+                console.error('[3D Viewer Pro] HDRI load error:', err);
+                reject(err);
+            });
+        });
+    }
+
+    /** Remove HDRI environment and revert to default */
+    clearHDRI() {
+        if (this.hdriEnvMap) { this.hdriEnvMap.dispose(); this.hdriEnvMap = null; }
+        this.hdriTexture = null;
+        this.scene.environment = null;
+        this.scene.background = null;
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  LIGHT MANAGEMENT — add, remove, select, update individual lights
+    // ═══════════════════════════════════════════════════════════════════
+
+    /** Convert color temperature in Kelvin (1000-15000) to THREE.Color */
+    static kelvinToColor(kelvin) {
+        const t = kelvin / 100;
+        let r, g, b;
+        if (t <= 66) {
+            r = 255;
+            g = Math.max(0, Math.min(255, 99.47 * Math.log(t) - 161.12));
+            b = t <= 19 ? 0 : Math.max(0, Math.min(255, 138.52 * Math.log(t - 10) - 305.04));
+        } else {
+            r = Math.max(0, Math.min(255, 329.70 * Math.pow(t - 60, -0.1332)));
+            g = Math.max(0, Math.min(255, 288.12 * Math.pow(t - 60, -0.0755)));
+            b = 255;
+        }
+        return new THREE.Color(r / 255, g / 255, b / 255);
+    }
+
+    /**
+     * Add a new light to the scene with tracking metadata.
+     * @param {string} type - 'PointLight'|'DirectionalLight'|'SpotLight'|'RectAreaLight'|'HemisphereLight'|'AmbientLight'
+     * @param {object} config - {color, intensity, position, castShadow, temperature}
+     * @returns {number} index in lightMeta
+     */
+    addSceneLight(type = 'PointLight', config = {}) {
+        const color = config.color || 0xffffff;
+        const intensity = config.intensity ?? 1.0;
+        let light;
+
+        switch (type) {
+            case 'PointLight':
+                light = new THREE.PointLight(color, intensity, config.distance || 0, config.decay ?? 2);
+                light.position.set(2, 3, 2);
+                break;
+            case 'DirectionalLight':
+                light = new THREE.DirectionalLight(color, intensity);
+                light.position.set(3, 5, 3);
+                break;
+            case 'SpotLight':
+                light = new THREE.SpotLight(color, intensity, config.distance || 15, config.angle || Math.PI / 6, config.penumbra || 0.3);
+                light.position.set(2, 5, 2);
+                break;
+            case 'HemisphereLight':
+                light = new THREE.HemisphereLight(color, config.groundColor || 0x444444, intensity);
+                break;
+            case 'AmbientLight':
+                light = new THREE.AmbientLight(color, intensity);
+                break;
+            default:
+                light = new THREE.PointLight(color, intensity);
+                light.position.set(2, 3, 2);
+        }
+
+        if (config.castShadow && light.castShadow !== undefined) {
+            light.castShadow = true;
+            if (light.shadow) {
+                light.shadow.mapSize.set(1024, 1024);
+            }
+        }
+
+        if (config.position) light.position.set(...config.position);
+        if (config.temperature) light.color.copy(Viewer3D.kelvinToColor(config.temperature));
+
+        this.scene.add(light);
+
+        const meta = {
+            name: `${type.replace('Light', '')} ${this.lightMeta.length + 1}`,
+            type,
+            light,
+            intensity,
+            temperature: config.temperature || 6500,
+        };
+        this.lightMeta.push(meta);
+        this.lights.push(light);
+        return this.lightMeta.length - 1;
+    }
+
+    /** Remove a tracked light by index */
+    removeSceneLight(index) {
+        if (index < 0 || index >= this.lightMeta.length) return;
+        const meta = this.lightMeta[index];
+        this.scene.remove(meta.light);
+        if (meta.light.dispose) meta.light.dispose();
+        const li = this.lights.indexOf(meta.light);
+        if (li !== -1) this.lights.splice(li, 1);
+        this.lightMeta.splice(index, 1);
+        if (this.selectedLightIdx === index) {
+            this.selectedLightIdx = -1;
+            if (this.transformControls) this.transformControls.detach();
+        } else if (this.selectedLightIdx > index) {
+            this.selectedLightIdx--;
+        }
+    }
+
+    /** Attach the transform gizmo to a light by index (toggle off if same) */
+    selectLight(index) {
+        if (!this.transformControls) return;
+        if (index === this.selectedLightIdx) {
+            this.transformControls.detach();
+            this.selectedLightIdx = -1;
+            return;
+        }
+        if (index < 0 || index >= this.lightMeta.length) return;
+        const meta = this.lightMeta[index];
+        this.transformControls.attach(meta.light);
+        this.transformControls.setMode('translate');
+        this.transformControls.enabled = true;
+        this.selectedLightIdx = index;
+    }
+
+    /**
+     * Update a property of a tracked light.
+     * @param {number} index
+     * @param {'intensity'|'color'|'temperature'} prop
+     * @param {*} value
+     */
+    updateLightProperty(index, prop, value) {
+        if (index < 0 || index >= this.lightMeta.length) return;
+        const meta = this.lightMeta[index];
+        switch (prop) {
+            case 'intensity':
+                meta.light.intensity = value;
+                meta.intensity = value;
+                break;
+            case 'color':
+                meta.light.color.set(value);
+                break;
+            case 'temperature':
+                meta.temperature = value;
+                meta.light.color.copy(Viewer3D.kelvinToColor(value));
+                break;
+        }
+    }
+
+    /**
+     * Rebuild lightMeta from the current lights added by a preset.
+     * Called after _setupLighting so the panel can list/control them.
+     */
+    _syncLightMeta() {
+        this.lightMeta = [];
+        const typeNames = {
+            AmbientLight: 'Ambient',
+            DirectionalLight: 'Directional',
+            HemisphereLight: 'Hemisphere',
+            SpotLight: 'Spot',
+            PointLight: 'Point',
+            RectAreaLight: 'Area',
+        };
+        this.lights.forEach((l, i) => {
+            const typeName = typeNames[l.type] || l.type;
+            this.lightMeta.push({
+                name: `${typeName} ${i + 1}`,
+                type: l.type,
+                light: l,
+                intensity: l.intensity,
+                temperature: 6500,
+            });
+        });
     }
 
     async loadModel(url, format, settings = {}) {
@@ -688,7 +1064,7 @@ class Viewer3D {
         if (p) { this.camera.position.set(...p); this.camera.lookAt(center); this.controls.update(); }
     }
 
-    setBackground(color) { if (this.scene) this.scene.background = new THREE.Color(color); }
+    setBackground(color) { this._setBgColor(color); }
 
     resize(w, h) {
         this.width = w; this.height = h;
@@ -699,7 +1075,14 @@ class Viewer3D {
 
     captureScreenshot() {
         this.renderer.render(this.scene, this.camera);
-        const url = this.renderer.domElement.toDataURL('image/png');
+        // Composite: CSS background + transparent canvas content
+        const off = document.createElement('canvas');
+        off.width = this.width; off.height = this.height;
+        const ctx = off.getContext('2d');
+        ctx.fillStyle = this._bgColor || '#e8e8e8';
+        ctx.fillRect(0, 0, off.width, off.height);
+        ctx.drawImage(this.renderer.domElement, 0, 0, off.width, off.height);
+        const url = off.toDataURL('image/png');
         const a = document.createElement('a');
         a.download = `3dviewer_${Date.now()}.png`;
         a.href = url; a.click();
@@ -881,8 +1264,93 @@ function createViewerWidget(node) {
                 <button data-action="axes" title="Toggle World Axes">⊹</button>
                 <button data-action="fit" title="Recenter Camera (Fit)">🄵</button>
             </div>
+
+            <button data-action="toggle-panel" class="v3d-panel-btn" title="Toggle Controls Panel">⚙</button>
         </div>
-        <div class="v3d-canvas-wrap" style="width:100%;height:400px;"></div>
+
+        <!-- ═══ Side Panel ═══ -->
+        <div class="v3d-panel" style="display:none;" data-id="side-panel">
+            <div class="v3d-panel-header"><span>⚙ Controls</span><button data-action="close-panel">✕</button></div>
+            <div class="v3d-panel-body">
+                <!-- Color Grading -->
+                <div class="v3d-section-header open" data-section="color">🎨 Color Grading</div>
+                <div class="v3d-section-body open" data-section-body="color">
+                    <div class="v3d-ctrl"><label>Tone Map</label>
+                        <select data-panel="tonemapping">
+                            <option value="ACESFilmic" selected>ACES Filmic</option>
+                            <option value="AgX">AgX</option>
+                            <option value="Neutral">Neutral</option>
+                            <option value="Reinhard">Reinhard</option>
+                            <option value="Cineon">Cineon</option>
+                            <option value="Linear">Linear</option>
+                            <option value="None">None</option>
+                        </select>
+                    </div>
+                    <div class="v3d-ctrl"><label>Exposure</label>
+                        <input type="range" data-panel="exposure" min="0.1" max="4" step="0.05" value="1.2">
+                        <span class="v3d-val" data-val="exposure">1.20</span>
+                    </div>
+                    <div class="v3d-ctrl"><label>Brightness</label>
+                        <input type="range" data-panel="brightness" min="0.3" max="2.5" step="0.05" value="1">
+                        <span class="v3d-val" data-val="brightness">1.00</span>
+                    </div>
+                    <div class="v3d-ctrl"><label>Contrast</label>
+                        <input type="range" data-panel="contrast" min="0.3" max="2.5" step="0.05" value="1">
+                        <span class="v3d-val" data-val="contrast">1.00</span>
+                    </div>
+                    <div class="v3d-ctrl"><label>Saturation</label>
+                        <input type="range" data-panel="saturation" min="0" max="3" step="0.05" value="1">
+                        <span class="v3d-val" data-val="saturation">1.00</span>
+                    </div>
+                </div>
+
+                <!-- Lighting -->
+                <div class="v3d-section-header" data-section="lights">💡 Lighting</div>
+                <div class="v3d-section-body" data-section-body="lights">
+                    <div data-panel="light-list"></div>
+                    <div class="v3d-light-add">
+                        <select data-panel="light-type">
+                            <option value="PointLight">Point</option>
+                            <option value="DirectionalLight">Directional</option>
+                            <option value="SpotLight">Spot</option>
+                            <option value="HemisphereLight">Hemisphere</option>
+                            <option value="AmbientLight">Ambient</option>
+                        </select>
+                        <button data-panel="add-light">+ Add</button>
+                    </div>
+                </div>
+
+                <!-- Scene -->
+                <div class="v3d-section-header" data-section="scene">🌍 Scene</div>
+                <div class="v3d-section-body" data-section-body="scene">
+                    <div class="v3d-ctrl"><label>BG Color</label>
+                        <input type="color" data-panel="bg-color" value="#e8e8e8">
+                        <span class="v3d-val" data-val="bg-color">#e8e8e8</span>
+                    </div>
+                    <div class="v3d-ctrl"><label>HDRI Env</label>
+                        <select data-panel="hdri-select"><option value="">None</option></select>
+                    </div>
+                    <div class="v3d-ctrl"><label>HDRI as BG</label>
+                        <input type="checkbox" data-panel="hdri-bg">
+                    </div>
+                </div>
+
+                <!-- Camera -->
+                <div class="v3d-section-header" data-section="camera">📷 Camera</div>
+                <div class="v3d-section-body" data-section-body="camera">
+                    <div class="v3d-ctrl"><label>Focal (mm)</label>
+                        <input type="range" data-panel="focal" min="10" max="200" step="1" value="50">
+                        <span class="v3d-val" data-val="focal">50</span>
+                    </div>
+                    <div class="v3d-ctrl"><label>Zoom</label>
+                        <input type="range" data-panel="zoom" min="0.5" max="30" step="0.1" value="5">
+                        <span class="v3d-val" data-val="zoom">5.0</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="v3d-canvas-wrap" style="width:100%;height:400px;background:#e8e8e8;"></div>
         <div class="v3d-status">
             <span data-info="verts">Verts: —</span>
             <span data-info="faces">Faces: —</span>
@@ -1027,7 +1495,8 @@ function createViewerWidget(node) {
     });
     container.querySelector('[data-action="clear-bg"]').onclick = () => {
         if (node._v3dViewer) {
-            node._v3dViewer.scene.background = new THREE.Color('#1a1a2e');
+            node._v3dViewer._setBgColor('#e8e8e8');
+            node._v3dViewer.scene.background = null;
             node._v3dViewer.bgTexture = null;
             
             // Reset resolution widgets to default 1024
@@ -1165,6 +1634,212 @@ function createViewerWidget(node) {
         };
         inp.click();
     };
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  SIDE PANEL — event bindings for Color Grading, Lights, Scene, Camera
+    // ═══════════════════════════════════════════════════════════════════
+    const panel = container.querySelector('[data-id="side-panel"]');
+    const pq = (sel) => panel.querySelector(sel);
+
+    // Toggle panel open/close
+    container.querySelector('[data-action="toggle-panel"]').onclick = () => {
+        const visible = panel.style.display !== 'none';
+        panel.style.display = visible ? 'none' : 'flex';
+        container.querySelector('[data-action="toggle-panel"]').classList.toggle('active', !visible);
+    };
+    panel.querySelector('[data-action="close-panel"]').onclick = () => {
+        panel.style.display = 'none';
+        container.querySelector('[data-action="toggle-panel"]').classList.remove('active');
+    };
+
+    // Collapsible sections
+    panel.querySelectorAll('.v3d-section-header').forEach(header => {
+        header.addEventListener('click', () => {
+            header.classList.toggle('open');
+            const body = panel.querySelector(`[data-section-body="${header.dataset.section}"]`);
+            if (body) body.classList.toggle('open');
+        });
+    });
+
+    // ── Color Grading bindings ──
+    const TONE_MAP = {
+        'ACESFilmic': 4, 'AgX': 6, 'Neutral': 7, 'Reinhard': 2,
+        'Cineon': 3, 'Linear': 1, 'None': 0,
+    };
+
+    pq('[data-panel="tonemapping"]').onchange = (e) => {
+        if (!node._v3dViewer) return;
+        node._v3dViewer.renderer.toneMapping = TONE_MAP[e.target.value] ?? 4;
+        node._v3dViewer.renderer.needsUpdate = true;
+        // Force materials to recompile for new tone mapping
+        if (node._v3dViewer.model) {
+            node._v3dViewer.model.traverse(c => { if (c.isMesh && c.material) c.material.needsUpdate = true; });
+        }
+    };
+
+    pq('[data-panel="exposure"]').oninput = (e) => {
+        if (!node._v3dViewer) return;
+        const val = parseFloat(e.target.value);
+        node._v3dViewer.renderer.toneMappingExposure = val;
+        pq('[data-val="exposure"]').textContent = val.toFixed(2);
+    };
+
+    ['brightness', 'contrast', 'saturation'].forEach(prop => {
+        pq(`[data-panel="${prop}"]`).oninput = (e) => {
+            if (!node._v3dViewer) return;
+            const val = parseFloat(e.target.value);
+            pq(`[data-val="${prop}"]`).textContent = val.toFixed(2);
+            node._v3dViewer.setColorGrading({ [prop]: val });
+        };
+    });
+
+    // ── Camera: Focal length (panel version — syncs with toolbar) ──
+    pq('[data-panel="focal"]').oninput = (e) => {
+        if (!node._v3dViewer) return;
+        const val = parseFloat(e.target.value);
+        node._v3dViewer.camera.setFocalLength(val);
+        node._v3dViewer.camera.updateProjectionMatrix();
+        pq('[data-val="focal"]').textContent = val;
+        // Sync toolbar FOV controls
+        const tbFovNum = container.querySelector('[data-id="fov-val"]');
+        const tbFovRange = container.querySelector('[data-action="fov"]');
+        if (tbFovNum) tbFovNum.value = val;
+        if (tbFovRange) tbFovRange.value = Math.min(val, 150);
+    };
+
+    // ── Camera: Zoom (dolly) ──
+    pq('[data-panel="zoom"]').oninput = (e) => {
+        if (!node._v3dViewer) return;
+        const val = parseFloat(e.target.value);
+        node._v3dViewer.setZoom(val);
+        pq('[data-val="zoom"]').textContent = val.toFixed(1);
+    };
+
+    // Sync zoom slider when user scrolls with mouse wheel
+    const syncZoomSlider = () => {
+        if (!node._v3dViewer) return;
+        const dist = node._v3dViewer.getZoom();
+        const slider = pq('[data-panel="zoom"]');
+        if (slider) { slider.value = Math.min(dist, 30); pq('[data-val="zoom"]').textContent = dist.toFixed(1); }
+    };
+
+    // ── Scene: Background color picker ──
+    pq('[data-panel="bg-color"]').oninput = (e) => {
+        if (!node._v3dViewer) return;
+        node._v3dViewer._setBgColor(e.target.value);
+        pq('[data-val="bg-color"]').textContent = e.target.value;
+    };
+
+    // ── Scene: HDRI ──
+    // Fetch available HDRIs from server
+    fetch('/viewer3d/hdri').then(r => r.json()).then(data => {
+        if (data.status === 'ok' && data.hdris) {
+            const sel = pq('[data-panel="hdri-select"]');
+            data.hdris.forEach(h => {
+                const opt = document.createElement('option');
+                opt.value = h.path; opt.textContent = h.name;
+                sel.appendChild(opt);
+            });
+        }
+    }).catch(() => {});
+
+    pq('[data-panel="hdri-select"]').onchange = (e) => {
+        if (!node._v3dViewer) return;
+        const val = e.target.value;
+        if (!val) { node._v3dViewer.clearHDRI(); return; }
+        const showAsBg = pq('[data-panel="hdri-bg"]').checked;
+        node._v3dViewer.loadHDRI(`/viewer3d/hdri/${val}`, showAsBg);
+    };
+
+    pq('[data-panel="hdri-bg"]').onchange = (e) => {
+        if (!node._v3dViewer || !node._v3dViewer.hdriEnvMap) return;
+        if (e.target.checked) {
+            node._v3dViewer.scene.background = node._v3dViewer.hdriEnvMap;
+        } else {
+            node._v3dViewer.scene.background = null;
+        }
+    };
+
+    // ── Lighting panel: render light list & add/remove/select ──
+    function renderLightList() {
+        const viewer = node._v3dViewer;
+        if (!viewer) return;
+        const listEl = pq('[data-panel="light-list"]');
+        if (!listEl) return;
+        listEl.innerHTML = '';
+        viewer.lightMeta.forEach((meta, i) => {
+            const item = document.createElement('div');
+            item.className = 'v3d-light-item' + (viewer.selectedLightIdx === i ? ' selected' : '');
+            const hex = '#' + (meta.light.color ? meta.light.color.getHexString() : 'ffffff');
+            item.innerHTML = `
+                <span class="li-name" data-li-select="${i}" title="Click to select with gizmo">${meta.name}</span>
+                <input type="color" value="${hex}" data-li-color="${i}" title="Light color">
+                <input type="range" min="0" max="5" step="0.1" value="${meta.light.intensity}" data-li-intensity="${i}" title="Intensity">
+                <button data-li-remove="${i}" title="Remove light">✕</button>
+            `;
+            listEl.appendChild(item);
+        });
+
+        // Bind per-light events
+        listEl.querySelectorAll('[data-li-select]').forEach(el => {
+            el.onclick = () => {
+                viewer.selectLight(parseInt(el.dataset.liSelect));
+                renderLightList();
+            };
+        });
+        listEl.querySelectorAll('[data-li-color]').forEach(el => {
+            el.oninput = (e) => viewer.updateLightProperty(parseInt(el.dataset.liColor), 'color', e.target.value);
+        });
+        listEl.querySelectorAll('[data-li-intensity]').forEach(el => {
+            el.oninput = (e) => viewer.updateLightProperty(parseInt(el.dataset.liIntensity), 'intensity', parseFloat(e.target.value));
+        });
+        listEl.querySelectorAll('[data-li-remove]').forEach(el => {
+            el.onclick = () => { viewer.removeSceneLight(parseInt(el.dataset.liRemove)); renderLightList(); };
+        });
+    }
+
+    pq('[data-panel="add-light"]').onclick = () => {
+        if (!node._v3dViewer) return;
+        const type = pq('[data-panel="light-type"]').value;
+        node._v3dViewer.addSceneLight(type, { intensity: 1.0 });
+        renderLightList();
+    };
+
+    // Refresh light list when lighting preset changes
+    const origLightHandler = container.querySelector('[data-action="light"]').onchange;
+    container.querySelector('[data-action="light"]').onchange = (e) => {
+        if (!node._v3dViewer) return;
+        if (e.target.value === 'product_studio') {
+            node._v3dViewer._applyProductStudioPreset();
+        } else {
+            node._v3dViewer._setupLighting(e.target.value);
+        }
+        renderLightList();
+    };
+
+    // Periodically sync zoom slider + refresh light list
+    setInterval(() => {
+        syncZoomSlider();
+        if (panel.style.display !== 'none' && node._v3dViewer) {
+            // Only re-render light list if the panel is visible and lights section is open
+            const lightsBody = pq('[data-section-body="lights"]');
+            if (lightsBody && lightsBody.classList.contains('open')) {
+                // Light-weight check: only rebuild if count changed
+                const listEl = pq('[data-panel="light-list"]');
+                if (listEl && listEl.children.length !== node._v3dViewer.lightMeta.length) {
+                    renderLightList();
+                }
+            }
+        }
+    }, 500);
+
+    // Initial render of light list after viewer is ready
+    const waitForViewer = setInterval(() => {
+        if (node._v3dViewer && node._v3dViewer.lightMeta.length > 0) {
+            renderLightList();
+            clearInterval(waitForViewer);
+        }
+    }, 300);
 
     // Update status periodically
     setInterval(() => {
@@ -1322,8 +1997,14 @@ async function performRenderSequence(request, node) {
              viewer.renderer.setClearColor(0x000000, 0); // Transparent RGBA buffer
         } else if (viewer.bgTexture) {
              viewer.scene.background = viewer.bgTexture;
+        } else {
+             // Use the CSS background color as scene.background for render output
+             viewer.scene.background = new THREE.Color(viewer._bgColor || '#e8e8e8');
         }
     }
+
+    // Remove CSS color grading filters for clean pass capture
+    viewer.renderer.domElement.style.filter = '';
 
     // Temporarily hide UI helpers and Gizmos during render
     const showG = viewer.showGrid; const showA = viewer.showAxes;
@@ -1453,8 +2134,12 @@ async function performRenderSequence(request, node) {
         viewer.transformControls.visible = gizmoState;
     }
     viewer._setupGrid(); viewer._setupAxes();
-    viewer.scene.background = origBackground;
-    
+    viewer.scene.background = null; // Viewport uses CSS background, not scene.background
+
+    // Restore CSS filter (color grading) — was removed for clean render
+    const { brightness: br, contrast: cr, saturation: sr } = viewer.colorGrading;
+    viewer.renderer.domElement.style.filter = `brightness(${br}) contrast(${cr}) saturate(${sr})`;
+
     // Restore OS Scaling and layout visually
     viewer.renderer.setPixelRatio(origPixelRatio);
     viewer.resize(origVisualW, origVisualH);

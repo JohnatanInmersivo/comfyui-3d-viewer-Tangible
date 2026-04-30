@@ -8,7 +8,7 @@ from server import PromptServer
 # ── Directory setup ──────────────────────────────────────────────────────────
 EXTENSION_DIR = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 MODELS_3D_DIR = os.path.join(folder_paths.get_input_directory(), "3d")
-HDRI_DIR = os.path.join(folder_paths.get_input_directory(), "hdri")
+HDRI_DIR = os.path.join(folder_paths.get_input_directory(), "3d", "hdris")
 
 # Supported 3D model formats
 SUPPORTED_FORMATS = (".glb", ".gltf", ".obj", ".stl", ".fbx", ".ply")
@@ -110,6 +110,28 @@ async def get_hdri_list(request):
         return web.json_response({"status": "ok", "hdris": hdris})
     except Exception as e:
         return web.json_response({"status": "error", "message": str(e)}, status=500)
+
+
+@PromptServer.instance.routes.get("/viewer3d/hdri/{filename:.+}")
+async def serve_hdri(request):
+    """Serve an HDRI environment map file to the frontend viewer."""
+    filename = request.match_info["filename"]
+    file_path = os.path.join(HDRI_DIR, filename)
+
+    # Security: ensure the path doesn't escape the HDRI directory
+    real_path = os.path.realpath(file_path)
+    real_hdri = os.path.realpath(HDRI_DIR)
+    if not real_path.startswith(real_hdri):
+        return web.json_response({"status": "error", "message": "Invalid path"}, status=403)
+
+    if not os.path.exists(real_path):
+        return web.json_response({"status": "error", "message": "HDRI file not found"}, status=404)
+
+    response = web.FileResponse(real_path)
+    response.content_type = "application/octet-stream"
+    response.headers["Cache-Control"] = "max-age=3600"
+    response.headers["Access-Control-Allow-Origin"] = "*"
+    return response
 
 
 @PromptServer.instance.routes.post("/viewer3d/upload_render")
