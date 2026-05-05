@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html>
+<head><title>EffectComposer Test</title></head>
+<body style="margin:0;background:#222;">
+<canvas id="c" width="400" height="400"></canvas>
+<div id="log" style="color:#0f0;font-family:monospace;font-size:12px;padding:10px;"></div>
+<script type="module">
+const log = (msg) => { document.getElementById('log').innerHTML += msg + '<br>'; console.log(msg); };
+
+try {
+    log('1. Importing Three.js...');
+    const cb = '?v=' + Date.now();
+    const THREE = await import('./lib/three.module.min.js' + cb);
+    log('   OK: Three.js loaded, version check: Vector3=' + (typeof THREE.Vector3));
+
+    log('2. Importing EffectComposer...');
+    const { EffectComposer, RenderPass, ShaderPass, OutputPass } = await import('./lib/EffectComposer.js' + cb);
+    log('   OK: EffectComposer=' + (typeof EffectComposer) + ', RenderPass=' + (typeof RenderPass) + ', ShaderPass=' + (typeof ShaderPass));
+
+    log('3. Importing ColorGradingShader...');
+    const { ColorGradingShader, UnrealBloomPass } = await import('./lib/ColorGradingShader.js' + cb);
+    log('   OK: ColorGradingShader=' + (typeof ColorGradingShader) + ', UnrealBloomPass=' + (typeof UnrealBloomPass));
+
+    log('4. Creating renderer...');
+    const canvas = document.getElementById('c');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setSize(400, 400);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.2;
+    log('   OK: renderer created');
+
+    log('5. Creating scene + camera...');
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
+    camera.position.set(2, 2, 2);
+    camera.lookAt(0, 0, 0);
+
+    // Add a simple box + light
+    const box = new THREE.Mesh(
+        new THREE.BoxGeometry(1, 1, 1),
+        new THREE.MeshStandardMaterial({ color: 0xff6600, roughness: 0.5 })
+    );
+    scene.add(box);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.3));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
+    dirLight.position.set(3, 5, 3);
+    scene.add(dirLight);
+    log('   OK: scene built');
+
+    log('6. Direct render test (no composer)...');
+    renderer.render(scene, camera);
+    log('   OK: direct render works');
+
+    log('7. Creating EffectComposer...');
+    const composer = new EffectComposer(renderer);
+    log('   OK: composer created');
+
+    log('8. Adding RenderPass...');
+    const renderPass = new RenderPass(scene, camera);
+    composer.addPass(renderPass);
+    log('   OK: RenderPass added');
+
+    log('9. Adding ColorGradingPass...');
+    const cgPass = new ShaderPass(ColorGradingShader);
+    cgPass.uniforms['resolution'].value = new THREE.Vector2(400, 400);
+    cgPass.uniforms['shadowsBalance'].value = new THREE.Vector3(0, 0, 0);
+    cgPass.uniforms['midtonesBalance'].value = new THREE.Vector3(0, 0, 0);
+    cgPass.uniforms['highlightsBalance'].value = new THREE.Vector3(0, 0, 0);
+    cgPass.uniforms['lift'].value = new THREE.Vector3(0, 0, 0);
+    cgPass.uniforms['gamma'].value = new THREE.Vector3(1, 1, 1);
+    cgPass.uniforms['gain'].value = new THREE.Vector3(1, 1, 1);
+    composer.addPass(cgPass);
+    log('   OK: ColorGradingPass added');
+
+    log('10. Adding OutputPass...');
+    const outPass = new OutputPass();
+    composer.addPass(outPass);
+    log('   OK: OutputPass added');
+
+    log('11. Composer render test...');
+    composer.render();
+    log('   OK: composer.render() completed');
+
+    log('');
+    log('=== ALL TESTS PASSED ===');
+
+    // Animate to verify continuous rendering
+    function animate() {
+        requestAnimationFrame(animate);
+        box.rotation.y += 0.01;
+        composer.render();
+    }
+    animate();
+
+} catch (err) {
+    log('ERROR: ' + err.message);
+    log('Stack: ' + err.stack);
+    console.error(err);
+}
+</script>
+</body>
+</html>

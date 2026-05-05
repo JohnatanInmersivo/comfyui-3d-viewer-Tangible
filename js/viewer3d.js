@@ -353,7 +353,13 @@ class Viewer3D {
         this._bgColor = '#e8e8e8';    // CSS background (separated from scene.background)
         this.hdriEnvMap = null;        // PMREMGenerator result for PBR reflections
         this.hdriTexture = null;       // raw HDRI texture
-        this.colorGrading = { brightness: 1, contrast: 1, saturation: 1 };
+        this.colorGrading = {
+            brightness: 1, contrast: 1, saturation: 1,
+            sharpenIntensity: 0, chromaticAberration: 0,
+            toneMappingType: 4, exposure: 1.2,
+        };
+        this.composer = null;
+        this.colorGradingPass = null;
     }
 
     async init() {
@@ -414,6 +420,9 @@ class Viewer3D {
             this.canvasWrap.appendChild(this.renderer.domElement);
         }
 
+        // Post-processing composer
+        await this._initComposer();
+
         // Start render loop
         this._animate();
         return true;
@@ -436,6 +445,54 @@ class Viewer3D {
         this.axesHelper.material.depthTest = false;
         this.axesHelper.renderOrder = 999;
         this.scene.add(this.axesHelper);
+    }
+
+    async _initComposer() {
+        try {
+            // Dynamic import of post-processing modules (relative to extensions dir)
+            const extBase = import.meta.url.replace(/\/[^/]+$/, '');
+            const { EffectComposer, RenderPass, ShaderPass, OutputPass } =
+                await import(extBase + '/lib/EffectComposer.js');
+            const { ColorGradingShader } =
+                await import(extBase + '/lib/ColorGradingShader.js');
+
+            // Disable renderer's built-in tone mapping — the shader handles it now
+            this._origToneMapping = this.renderer.toneMapping;
+            this._origExposure = this.renderer.toneMappingExposure;
+            this.renderer.toneMapping = THREE.NoToneMapping;
+            this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+
+            this.composer = new EffectComposer(this.renderer);
+
+            // Pass 1: Render the scene (linear, no tone mapping)
+            const renderPass = new RenderPass(this.scene, this.camera);
+            renderPass.clearAlpha = 0; // preserve alpha for CSS background
+            this.composer.addPass(renderPass);
+
+            // Pass 2: Color grading uber-shader (tone mapping + all effects)
+            const cgPass = new ShaderPass(ColorGradingShader);
+            cgPass.uniforms['resolution'].value = new THREE.Vector2(this.width, this.height);
+            cgPass.uniforms['toneMappingType'].value = 4; // ACES Filmic
+            cgPass.uniforms['exposure'].value = 1.2;
+            cgPass.uniforms['shadowsBalance'].value = new THREE.Vector3(0, 0, 0);
+            cgPass.uniforms['midtonesBalance'].value = new THREE.Vector3(0, 0, 0);
+            cgPass.uniforms['highlightsBalance'].value = new THREE.Vector3(0, 0, 0);
+            cgPass.uniforms['lift'].value = new THREE.Vector3(0, 0, 0);
+            cgPass.uniforms['gamma'].value = new THREE.Vector3(1, 1, 1);
+            cgPass.uniforms['gain'].value = new THREE.Vector3(1, 1, 1);
+            this.colorGradingPass = cgPass;
+            this.composer.addPass(cgPass);
+
+            // Pass 3: Output to screen
+            const outPass = new OutputPass();
+            this.composer.addPass(outPass);
+
+            console.log('[3D Viewer Pro] EffectComposer initialized with color grading pipeline');
+        } catch (err) {
+            console.error('[3D Viewer Pro] EffectComposer init failed, falling back to direct render:', err);
+            this.composer = null;
+            this.colorGradingPass = null;
+        }
     }
 
     _setupGroundPlane() {
@@ -590,19 +647,62 @@ class Viewer3D {
     }
 
     // ═══════════════════════════════════════════════════════════════════
-    //  COLOR GRADING — CSS filters on the canvas (don't affect BG div)
+    //  COLOR GRADING — GPU post-processing via EffectComposer
     // ═══════════════════════════════════════════════════════════════════
 
     /**
-     * Apply brightness / contrast / saturation via CSS filter.
-     * Values are multipliers: 1.0 = no change, 1.5 = 50% more, etc.
-     * @param {{brightness?:number, contrast?:number, saturation?:number}} opts
+     * Apply color grading via GPU shader uniforms.
+     * Falls back to CSS filters if composer is not available.
+     * @param {Object} opts — any subset of colorGrading properties
      */
     setColorGrading(opts) {
         Object.assign(this.colorGrading, opts);
-        const { brightness, contrast, saturation } = this.colorGrading;
-        this.renderer.domElement.style.filter =
-            `brightness(${brightness}) contrast(${contrast}) saturate(${saturation})`;
+
+        if (this.colorGradingPass) {
+            const u = this.colorGradingPass.uniforms;
+            // Map simple float/int uniforms directly
+            const directKeys = [
+                'brightness', 'contrast', 'saturation',
+                'sharpenIntensity', 'chromaticAberration',
+                'toneMappingType', 'exposure',
+            ];
+            for (const key of directKeys) {
+                if (key in this.colorGrading && u[key]) {
+                    u[key].value = this.colorGrading[key];
+                }
+            }
+        } else {
+            // Fallback: CSS filters (BCS only)
+            const { brightness, contrast, saturation } = this.colorGrading;
+            this.renderer.domElement.style.filter =
+                `brightness(${brightness}) contrast(${contrast}) saturate(${saturation})`;
+        }
+    }
+
+    /**
+     * Update the curves LUT texture from a 256-element array per channel.
+     * @param {Uint8Array} lutData — 256×1 RGBA pixel data (1024 bytes)
+     */
+    setCurvesLUT(lutData) {
+        if (!this.colorGradingPass) return;
+        const u = this.colorGradingPass.uniforms;
+        if (u['tCurvesLUT'].value) {
+            u['tCurvesLUT'].value.dispose();
+        }
+        const tex = new THREE.DataTexture(lutData, 256, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
+        tex.minFilter = THREE.LinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        tex.needsUpdate = true;
+        u['tCurvesLUT'].value = tex;
+        u['curvesEnabled'].value = 1.0;
+    }
+
+    /**
+     * Disable curves LUT (identity).
+     */
+    clearCurvesLUT() {
+        if (!this.colorGradingPass) return;
+        this.colorGradingPass.uniforms['curvesEnabled'].value = 0.0;
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -1071,10 +1171,17 @@ class Viewer3D {
         this.camera.aspect = w / h;
         this.camera.updateProjectionMatrix();
         this.renderer.setSize(w, h);
+        if (this.composer) {
+            this.composer.setSize(w, h);
+            if (this.colorGradingPass) {
+                this.colorGradingPass.uniforms['resolution'].value.set(w, h);
+            }
+        }
     }
 
     captureScreenshot() {
-        this.renderer.render(this.scene, this.camera);
+        if (this.composer) this.composer.render();
+        else this.renderer.render(this.scene, this.camera);
         // Composite: CSS background + transparent canvas content
         const off = document.createElement('canvas');
         off.width = this.width; off.height = this.height;
@@ -1092,7 +1199,8 @@ class Viewer3D {
         this.animId = requestAnimationFrame(() => this._animate());
         if (this.mixer) this.mixer.update(this.clock.getDelta());
         this.controls.update();
-        this.renderer.render(this.scene, this.camera);
+        if (this.composer) this.composer.render();
+        else this.renderer.render(this.scene, this.camera);
 
         // FPS
         this.fpsFrames++;
@@ -1106,6 +1214,7 @@ class Viewer3D {
 
     dispose() {
         if (this.animId) cancelAnimationFrame(this.animId);
+        this.composer?.dispose();
         this.controls?.dispose();
         this.renderer?.dispose();
     }
@@ -1301,6 +1410,27 @@ function createViewerWidget(node) {
                     <div class="v3d-ctrl"><label>Saturation</label>
                         <input type="range" data-panel="saturation" min="0" max="3" step="0.05" value="1">
                         <span class="v3d-val" data-val="saturation">1.00</span>
+                    </div>
+                    <div class="v3d-ctrl"><label>Sharpen</label>
+                        <input type="range" data-panel="sharpenIntensity" min="0" max="2" step="0.05" value="0">
+                        <span class="v3d-val" data-val="sharpenIntensity">0.00</span>
+                    </div>
+                    <div class="v3d-ctrl"><label>Chromatic Ab.</label>
+                        <input type="range" data-panel="chromaticAberration" min="0" max="0.05" step="0.001" value="0">
+                        <span class="v3d-val" data-val="chromaticAberration">0.000</span>
+                    </div>
+                    <div class="v3d-ctrl" style="flex-direction:column;align-items:stretch;">
+                        <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
+                            <label>Curves</label>
+                            <select data-panel="curves-channel" style="font-size:10px;padding:1px 4px;background:#21262d;color:#e6edf3;border:1px solid rgba(139,148,158,0.3);border-radius:4px;">
+                                <option value="master">Master</option>
+                                <option value="red">Red</option>
+                                <option value="green">Green</option>
+                                <option value="blue">Blue</option>
+                            </select>
+                            <button data-panel="curves-reset" style="font-size:9px;padding:1px 6px;background:#21262d;color:#8b949e;border:1px solid rgba(139,148,158,0.3);border-radius:4px;cursor:pointer;">Reset</button>
+                        </div>
+                        <canvas data-panel="curves-canvas" width="200" height="200" style="width:100%;aspect-ratio:1;background:#0d1117;border:1px solid rgba(88,166,255,0.15);border-radius:4px;cursor:crosshair;"></canvas>
                     </div>
                 </div>
 
@@ -1662,36 +1792,279 @@ function createViewerWidget(node) {
     });
 
     // ── Color Grading bindings ──
+    // Maps dropdown values to shader toneMappingType int
+    // 0=None, 1=Linear, 2=Reinhard, 3=Cineon, 4=ACES, 5=AgX
     const TONE_MAP = {
-        'ACESFilmic': 4, 'AgX': 6, 'Neutral': 7, 'Reinhard': 2,
+        'ACESFilmic': 4, 'AgX': 5, 'Neutral': 1, 'Reinhard': 2,
         'Cineon': 3, 'Linear': 1, 'None': 0,
     };
 
     pq('[data-panel="tonemapping"]').onchange = (e) => {
         if (!node._v3dViewer) return;
-        node._v3dViewer.renderer.toneMapping = TONE_MAP[e.target.value] ?? 4;
-        node._v3dViewer.renderer.needsUpdate = true;
-        // Force materials to recompile for new tone mapping
-        if (node._v3dViewer.model) {
-            node._v3dViewer.model.traverse(c => { if (c.isMesh && c.material) c.material.needsUpdate = true; });
-        }
+        node._v3dViewer.setColorGrading({ toneMappingType: TONE_MAP[e.target.value] ?? 4 });
     };
 
     pq('[data-panel="exposure"]').oninput = (e) => {
         if (!node._v3dViewer) return;
         const val = parseFloat(e.target.value);
-        node._v3dViewer.renderer.toneMappingExposure = val;
         pq('[data-val="exposure"]').textContent = val.toFixed(2);
+        node._v3dViewer.setColorGrading({ exposure: val });
     };
 
-    ['brightness', 'contrast', 'saturation'].forEach(prop => {
-        pq(`[data-panel="${prop}"]`).oninput = (e) => {
+    ['brightness', 'contrast', 'saturation', 'sharpenIntensity'].forEach(prop => {
+        const el = pq(`[data-panel="${prop}"]`);
+        if (!el) return;
+        el.oninput = (e) => {
             if (!node._v3dViewer) return;
             const val = parseFloat(e.target.value);
             pq(`[data-val="${prop}"]`).textContent = val.toFixed(2);
             node._v3dViewer.setColorGrading({ [prop]: val });
         };
     });
+
+    // Chromatic aberration needs 3 decimal places
+    const caEl = pq('[data-panel="chromaticAberration"]');
+    if (caEl) {
+        caEl.oninput = (e) => {
+            if (!node._v3dViewer) return;
+            const val = parseFloat(e.target.value);
+            pq('[data-val="chromaticAberration"]').textContent = val.toFixed(3);
+            node._v3dViewer.setColorGrading({ chromaticAberration: val });
+        };
+    }
+
+    // ── Curves Editor ──
+    {
+        const cvs = pq('[data-panel="curves-canvas"]');
+        const ctx = cvs.getContext('2d');
+        const W = 200, H = 200;
+
+        // Per-channel control points — { master, red, green, blue }
+        // Each is an array of {x, y} in [0,1] space, sorted by x
+        const curvePoints = {
+            master: [{x:0,y:0}, {x:1,y:1}],
+            red:    [{x:0,y:0}, {x:1,y:1}],
+            green:  [{x:0,y:0}, {x:1,y:1}],
+            blue:   [{x:0,y:0}, {x:1,y:1}],
+        };
+        let activeChannel = 'master';
+        let dragIdx = -1;
+
+        const channelColors = { master: '#e6edf3', red: '#ff6b6b', green: '#69db7c', blue: '#74c0fc' };
+
+        function getPoints() { return curvePoints[activeChannel]; }
+
+        // Monotone cubic spline interpolation (Fritsch-Carlson)
+        function evalSpline(pts, t) {
+            if (pts.length < 2) return t;
+            if (t <= pts[0].x) return pts[0].y;
+            if (t >= pts[pts.length-1].x) return pts[pts.length-1].y;
+
+            // Find segment
+            let i = 0;
+            while (i < pts.length - 1 && pts[i+1].x < t) i++;
+            if (i >= pts.length - 1) return pts[pts.length-1].y;
+
+            const n = pts.length;
+            // Compute slopes
+            const d = [];
+            for (let k = 0; k < n-1; k++) {
+                d[k] = (pts[k+1].y - pts[k].y) / Math.max(pts[k+1].x - pts[k].x, 1e-6);
+            }
+            // Compute tangents (monotone)
+            const m = [];
+            m[0] = d[0];
+            for (let k = 1; k < n-1; k++) {
+                if (d[k-1] * d[k] <= 0) m[k] = 0;
+                else m[k] = (d[k-1] + d[k]) / 2;
+            }
+            m[n-1] = d[n-2];
+            // Monotonicity constraints
+            for (let k = 0; k < n-1; k++) {
+                if (Math.abs(d[k]) < 1e-6) { m[k] = 0; m[k+1] = 0; continue; }
+                const a = m[k] / d[k], b = m[k+1] / d[k];
+                const s = a*a + b*b;
+                if (s > 9) { const tau = 3/Math.sqrt(s); m[k] = tau*a*d[k]; m[k+1] = tau*b*d[k]; }
+            }
+            // Hermite interpolation on segment i
+            const h = pts[i+1].x - pts[i].x;
+            const tt = (t - pts[i].x) / h;
+            const h00 = (1+2*tt)*(1-tt)*(1-tt);
+            const h10 = tt*(1-tt)*(1-tt);
+            const h01 = tt*tt*(3-2*tt);
+            const h11 = tt*tt*(tt-1);
+            return h00*pts[i].y + h10*h*m[i] + h01*pts[i+1].y + h11*h*m[i+1];
+        }
+
+        function drawCurve() {
+            ctx.clearRect(0, 0, W, H);
+            // Grid
+            ctx.strokeStyle = 'rgba(88,166,255,0.08)';
+            ctx.lineWidth = 1;
+            for (let i = 1; i < 4; i++) {
+                const p = (i/4) * W;
+                ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, H); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(W, p); ctx.stroke();
+            }
+            // Diagonal reference
+            ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+            ctx.beginPath(); ctx.moveTo(0, H); ctx.lineTo(W, 0); ctx.stroke();
+
+            // Draw inactive channels faintly
+            for (const ch of ['red','green','blue']) {
+                if (ch === activeChannel || activeChannel === 'master') continue;
+                const pts = curvePoints[ch];
+                ctx.strokeStyle = channelColors[ch].replace(')', ',0.2)').replace('rgb','rgba');
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                for (let px = 0; px < W; px++) {
+                    const t = px / (W-1);
+                    const v = evalSpline(pts, t);
+                    const py = H - v * H;
+                    px === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+                }
+                ctx.stroke();
+            }
+
+            // Active channel curve
+            const pts = getPoints();
+            ctx.strokeStyle = channelColors[activeChannel];
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            for (let px = 0; px < W; px++) {
+                const t = px / (W-1);
+                const v = evalSpline(pts, t);
+                const py = H - v * H;
+                px === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+
+            // Control points
+            for (let i = 0; i < pts.length; i++) {
+                const px = pts[i].x * W, py = H - pts[i].y * H;
+                ctx.fillStyle = channelColors[activeChannel];
+                ctx.beginPath();
+                ctx.arc(px, py, 5, 0, Math.PI*2);
+                ctx.fill();
+                ctx.strokeStyle = '#0d1117';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+            }
+        }
+
+        function buildLUT() {
+            // Generate 256×1 RGBA LUT from all 4 channels
+            const data = new Uint8Array(256 * 4);
+            let isIdentity = true;
+            for (let i = 0; i < 256; i++) {
+                const t = i / 255;
+                // Master curve applies to all channels, then per-channel on top
+                const mv = evalSpline(curvePoints.master, t);
+                const rv = evalSpline(curvePoints.red, mv);
+                const gv = evalSpline(curvePoints.green, mv);
+                const bv = evalSpline(curvePoints.blue, mv);
+                const ri = Math.round(Math.max(0, Math.min(1, rv)) * 255);
+                const gi = Math.round(Math.max(0, Math.min(1, gv)) * 255);
+                const bi = Math.round(Math.max(0, Math.min(1, bv)) * 255);
+                data[i*4]   = ri;
+                data[i*4+1] = gi;
+                data[i*4+2] = bi;
+                data[i*4+3] = 255;
+                if (ri !== i || gi !== i || bi !== i) isIdentity = false;
+            }
+            if (!node._v3dViewer) return;
+            if (isIdentity) {
+                node._v3dViewer.clearCurvesLUT();
+            } else {
+                node._v3dViewer.setCurvesLUT(data);
+            }
+        }
+
+        function canvasToNorm(e) {
+            const r = cvs.getBoundingClientRect();
+            const x = (e.clientX - r.left) / r.width;
+            const y = 1 - (e.clientY - r.top) / r.height;
+            return { x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) };
+        }
+
+        function findNearPoint(nx, ny, threshold) {
+            const pts = getPoints();
+            const thr = threshold || 0.06;
+            for (let i = 0; i < pts.length; i++) {
+                const dx = pts[i].x - nx, dy = pts[i].y - ny;
+                if (Math.sqrt(dx*dx + dy*dy) < thr) return i;
+            }
+            return -1;
+        }
+
+        cvs.onmousedown = (e) => {
+            e.preventDefault(); e.stopPropagation();
+            const {x, y} = canvasToNorm(e);
+            const pts = getPoints();
+            const idx = findNearPoint(x, y);
+            if (idx >= 0) {
+                dragIdx = idx;
+            } else {
+                // Add new point
+                pts.push({x, y});
+                pts.sort((a,b) => a.x - b.x);
+                dragIdx = pts.findIndex(p => p.x === x && p.y === y);
+                drawCurve();
+                buildLUT();
+            }
+        };
+
+        cvs.onmousemove = (e) => {
+            if (dragIdx < 0) return;
+            e.preventDefault(); e.stopPropagation();
+            const {x, y} = canvasToNorm(e);
+            const pts = getPoints();
+            // Don't allow moving first/last point's X past boundaries
+            if (dragIdx === 0) { pts[0].y = y; }
+            else if (dragIdx === pts.length - 1) { pts[dragIdx].y = y; }
+            else {
+                // Constrain X between neighbors
+                const minX = pts[dragIdx-1].x + 0.005;
+                const maxX = pts[dragIdx+1].x - 0.005;
+                pts[dragIdx].x = Math.max(minX, Math.min(maxX, x));
+                pts[dragIdx].y = y;
+            }
+            drawCurve();
+            buildLUT();
+        };
+
+        cvs.onmouseup = () => { dragIdx = -1; };
+        cvs.onmouseleave = () => { dragIdx = -1; };
+
+        // Right-click to delete a point (but not first/last)
+        cvs.oncontextmenu = (e) => {
+            e.preventDefault(); e.stopPropagation();
+            const {x, y} = canvasToNorm(e);
+            const pts = getPoints();
+            const idx = findNearPoint(x, y);
+            if (idx > 0 && idx < pts.length - 1) {
+                pts.splice(idx, 1);
+                drawCurve();
+                buildLUT();
+            }
+        };
+
+        // Channel switcher
+        pq('[data-panel="curves-channel"]').onchange = (e) => {
+            activeChannel = e.target.value;
+            drawCurve();
+        };
+
+        // Reset button
+        pq('[data-panel="curves-reset"]').onclick = () => {
+            curvePoints[activeChannel] = [{x:0,y:0}, {x:1,y:1}];
+            drawCurve();
+            buildLUT();
+        };
+
+        // Initial draw
+        drawCurve();
+    }
 
     // ── Camera: Focal length (panel version — syncs with toolbar) ──
     pq('[data-panel="focal"]').oninput = (e) => {
@@ -1986,9 +2359,8 @@ async function performRenderSequence(request, node) {
     const originalMode = viewer.renderMode;
     const origBackground = viewer.scene.background ? viewer.scene.background.clone() : null;
 
-    // Enforce flat rendering lighting for all outputs
+    // Color pass preserves user lighting + post-processing; technical passes use flat lighting + direct render
     const origLightRig = viewer.currentLightRig || 'studio';
-    viewer._setupLighting('flat');
 
     // Apply config settings to viewport for rendering
     if (!config.is_advanced) {
@@ -2003,7 +2375,7 @@ async function performRenderSequence(request, node) {
         }
     }
 
-    // Remove CSS color grading filters for clean pass capture
+    // CSS filter fallback: remove during clean pass capture
     viewer.renderer.domElement.style.filter = '';
 
     // Temporarily hide UI helpers and Gizmos during render
@@ -2039,6 +2411,15 @@ async function performRenderSequence(request, node) {
 
     for (const passName of passes) {
         try {
+            // Color pass: preserve user lighting + post-processing
+            // Technical passes: flat lighting + direct render (no post-processing)
+            const isColorPass = (passName === "color");
+            if (!isColorPass) {
+                viewer._setupLighting('flat');
+            } else {
+                viewer._setupLighting(origLightRig);
+            }
+
             // Set material for this pass
             if (passName === "color") viewer.setRenderMode("color");
             else if (passName === "depth") viewer.setRenderMode("depth");
@@ -2090,9 +2471,13 @@ async function performRenderSequence(request, node) {
             // CRITICAL: WebGL shaders take physical MS to swap materials. If you render synchronously before the GPU catches up, it dumps an empty or pure black frame buffer to dataURL!
             await new Promise(r => setTimeout(r, 60));
             
-            // Force a clean render
+            // Force a clean render — color pass uses composer for post-processing
             viewer.renderer.clear();
-            viewer.renderer.render(viewer.scene, viewer.camera);
+            if (isColorPass && viewer.composer) {
+                viewer.composer.render();
+            } else {
+                viewer.renderer.render(viewer.scene, viewer.camera);
+            }
             
             const dataUrl = viewer.renderer.domElement.toDataURL("image/png");
             console.log(`[3D Viewer Pro] Pass "${passName}" rendered, data length: ${dataUrl.length}`);
@@ -2136,9 +2521,11 @@ async function performRenderSequence(request, node) {
     viewer._setupGrid(); viewer._setupAxes();
     viewer.scene.background = null; // Viewport uses CSS background, not scene.background
 
-    // Restore CSS filter (color grading) — was removed for clean render
-    const { brightness: br, contrast: cr, saturation: sr } = viewer.colorGrading;
-    viewer.renderer.domElement.style.filter = `brightness(${br}) contrast(${cr}) saturate(${sr})`;
+    // Restore CSS filter fallback (only if composer is not available)
+    if (!viewer.composer) {
+        const { brightness: br, contrast: cr, saturation: sr } = viewer.colorGrading;
+        viewer.renderer.domElement.style.filter = `brightness(${br}) contrast(${cr}) saturate(${sr})`;
+    }
 
     // Restore OS Scaling and layout visually
     viewer.renderer.setPixelRatio(origPixelRatio);

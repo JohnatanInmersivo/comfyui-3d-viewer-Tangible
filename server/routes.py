@@ -8,7 +8,7 @@ from server import PromptServer
 # ── Directory setup ──────────────────────────────────────────────────────────
 EXTENSION_DIR = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 MODELS_3D_DIR = os.path.join(folder_paths.get_input_directory(), "3d")
-HDRI_DIR = os.path.join(folder_paths.get_input_directory(), "3d", "hdris")
+HDRI_DIR = os.path.join(folder_paths.get_input_directory(), "HDRI")
 
 # Supported 3D model formats
 SUPPORTED_FORMATS = (".glb", ".gltf", ".obj", ".stl", ".fbx", ".ply")
